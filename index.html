@@ -1,0 +1,1505 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>タスク管理ツール</title>
+  <!-- Google Fonts: Noto Sans & Noto Sans JP -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=Noto+Sans:wght@400;500;700;900&display=swap"
+    rel="stylesheet"
+  />
+  <style>
+    /* ================================
+       デザイントークン (ライト / ダーク対応)
+    ================================ */
+    :root {
+      --bg-app: #f4f3f8;
+      --bg-main: #ffffff;
+      --bg-subtle: #f7f6fb;
+      --bg-card: #ffffff;
+      --ink: #18181b;
+      --ink-muted: #64748b;
+      --border: #18181b;
+      --border-soft: #e2e8f0;
+      --accent: #7c3aed;
+      --accent-light: #a78bfa;
+      --accent-soft: #ede9fe;
+      --donut-track: #e9e7f4;
+      --sidebar-from: #8b5cf6;
+      --sidebar-to: #6d28d9;
+      --sidebar-text: #ffffff;
+      --danger: #ef4444;
+      --success: #059669;
+      --radius-xl: 22px;
+      --radius-lg: 16px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+      --shadow-sm: 0 2px 10px rgba(24, 24, 27, 0.05);
+      --shadow-md: 0 12px 28px rgba(109, 40, 217, 0.12);
+    }
+
+    [data-theme="dark"] {
+      --bg-app: #0f0e13;
+      --bg-main: #18171f;
+      --bg-subtle: #211f2b;
+      --bg-card: #282635;
+      --ink: #f4f4f5;
+      --ink-muted: #a1a1aa;
+      --border: #3f3c52;
+      --border-soft: #312e40;
+      --accent: #a78bfa;
+      --accent-light: #c4b5fd;
+      --accent-soft: rgba(167, 139, 250, 0.18);
+      --donut-track: #2e2b3e;
+      --sidebar-from: #4c1d95;
+      --sidebar-to: #2e1065;
+      --sidebar-text: #f5f3ff;
+      --danger: #f87171;
+      --success: #34d399;
+      --shadow-sm: 0 2px 12px rgba(0, 0, 0, 0.35);
+      --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Noto Sans', 'Noto Sans JP', sans-serif;
+      background-color: var(--bg-app);
+      color: var(--ink);
+      height: 100vh;
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    /* ================================
+       全体レイアウト (SPAシェル)
+    ================================ */
+    .app-container {
+      display: flex;
+      width: 100%;
+      height: 100vh;
+      background-color: var(--bg-main);
+      transition: background-color 0.25s ease;
+    }
+
+    /* 左側メインエリア */
+    .main-area {
+      flex: 1;
+      padding: 40px 44px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      background-color: var(--bg-main);
+      transition: background-color 0.25s ease;
+    }
+
+    /* 右側パープルサイドバー */
+    .sidebar {
+      width: 272px;
+      background: linear-gradient(165deg, var(--sidebar-from) 0%, var(--sidebar-to) 100%);
+      border-left: 1px solid rgba(255, 255, 255, 0.12);
+      padding: 28px 22px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      color: var(--sidebar-text);
+      box-shadow: -8px 0 30px rgba(0, 0, 0, 0.08);
+      transition: background 0.25s ease;
+    }
+
+    .sidebar-top {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .sidebar-btn {
+      width: 100%;
+      min-height: 52px;
+      padding: 12px 16px;
+      background-color: rgba(255, 255, 255, 0.16);
+      border: 1.5px solid rgba(255, 255, 255, 0.35);
+      border-radius: var(--radius-md);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      color: #ffffff;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      transition: background-color 0.2s, transform 0.15s, border-color 0.2s;
+    }
+
+    .sidebar-btn:hover {
+      background-color: rgba(255, 255, 255, 0.26);
+      border-color: rgba(255, 255, 255, 0.6);
+      transform: translateY(-1px);
+    }
+
+    .sidebar-btn:active {
+      transform: translateY(1px);
+    }
+
+    .sidebar-btn.theme-btn {
+      min-height: 44px;
+      font-size: 13px;
+      background-color: rgba(0, 0, 0, 0.18);
+      border-color: rgba(255, 255, 255, 0.22);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .sidebar-btn.theme-btn:hover {
+      background-color: rgba(0, 0, 0, 0.28);
+    }
+
+    .sidebar-divider {
+      height: 1px;
+      background-color: rgba(255, 255, 255, 0.22);
+      margin: 4px 0;
+    }
+
+    .sidebar-footer {
+      border-top: 1px solid rgba(255, 255, 255, 0.22);
+      padding-top: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .sidebar-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      opacity: 0.85;
+    }
+
+    .stat-card {
+      background-color: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      backdrop-filter: blur(8px);
+    }
+
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    .stat-value {
+      font-size: 20px;
+      font-weight: 900;
+    }
+
+    .sidebar-hint {
+      font-size: 12px;
+      line-height: 1.55;
+      opacity: 0.82;
+    }
+
+    /* ================================
+       SPA ビュー切り替えアニメーション
+    ================================ */
+    .view {
+      display: none;
+      width: 100%;
+      height: 100%;
+      animation: fadeIn 0.28s ease;
+    }
+
+    .view.active {
+      display: flex;
+      flex-direction: column;
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* ================================
+       円グラフ共通スタイル (隙間なく完全に閉じる構造)
+    ================================ */
+    .donut-chart {
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      /* borderを使わずpaddingでドーナツ幅を作ることで隙間を完全に解消 */
+      background: conic-gradient(
+        var(--accent) 0% calc(var(--percent, 0) * 1%),
+        var(--donut-track) calc(var(--percent, 0) * 1%) 100%
+      );
+      box-shadow: var(--shadow-md);
+      transition: transform 0.22s ease, box-shadow 0.22s ease;
+    }
+
+    .donut-chart:hover {
+      transform: scale(1.03);
+    }
+
+    .donut-inner {
+      width: 100%;
+      height: 100%;
+      background-color: var(--bg-main);
+      border-radius: 50%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      transition: background-color 0.25s ease;
+    }
+
+    /* ================================
+       ビュー1: ホーム画面 (costume1 (2).svg ベース)
+    ================================ */
+    .home-layout {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 64px;
+      height: 100%;
+      width: 100%;
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+
+    .home-chart-area {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .donut-chart.large {
+      width: 276px;
+      height: 276px;
+      padding: 24px;
+    }
+
+    .percent-big {
+      font-size: 48px;
+      font-weight: 900;
+      line-height: 1;
+      letter-spacing: -0.03em;
+      color: var(--ink);
+    }
+
+    .percent-sub {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink-muted);
+      margin-top: 8px;
+    }
+
+    .home-cheer {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--accent);
+      background-color: var(--accent-soft);
+      padding: 8px 18px;
+      border-radius: 999px;
+    }
+
+    /* 右側の下線フォーム */
+    .home-form-area {
+      flex: 1;
+      max-width: 480px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .home-heading {
+      font-size: 28px;
+      font-weight: 900;
+      color: var(--ink);
+      letter-spacing: -0.02em;
+    }
+
+    .home-desc {
+      font-size: 14px;
+      color: var(--ink-muted);
+      margin-top: 6px;
+    }
+
+    /* ホーム画面のJSONドロップゾーン */
+    .json-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .json-dropzone {
+      border: 2.5px dashed var(--accent-light);
+      border-radius: var(--radius-lg);
+      padding: 26px 28px;
+      text-align: center;
+      background-color: var(--bg-subtle);
+      color: var(--ink);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      transition: background-color 0.2s, border-color 0.2s, transform 0.15s;
+    }
+
+    .json-dropzone:hover,
+    .json-dropzone.dragover {
+      background-color: var(--accent-soft);
+      border-color: var(--accent);
+      transform: translateY(-2px);
+    }
+
+    .json-dropzone-icon {
+      font-size: 32px;
+      line-height: 1;
+    }
+
+    .json-dropzone-title {
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .json-dropzone-sub {
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+
+    .dropzone-import-btn {
+      margin-top: 8px;
+      padding: 8px 18px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink);
+      background-color: var(--bg-card);
+      border: 1.5px solid var(--border-soft);
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      transition: border-color 0.2s, color 0.2s, transform 0.12s;
+    }
+
+    .dropzone-import-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      transform: translateY(-1px);
+    }
+
+    .full-width-btn {
+      width: 100%;
+    }
+
+    .form-actions {
+      display: flex;
+      gap: 12px;
+      margin-top: 4px;
+    }
+
+    .btn-primary,
+    .btn-secondary {
+      flex: 1;
+      padding: 13px 16px;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      transition: transform 0.12s, background-color 0.2s, box-shadow 0.2s;
+    }
+
+    .btn-primary {
+      background-color: var(--accent);
+      color: #ffffff;
+      border: none;
+      box-shadow: 0 4px 14px rgba(124, 58, 237, 0.35);
+    }
+
+    .btn-primary:hover {
+      background-color: #6d28d9;
+      transform: translateY(-1px);
+    }
+
+    .btn-primary:active {
+      transform: translateY(1px);
+    }
+
+    .btn-secondary {
+      background-color: var(--bg-subtle);
+      color: var(--ink);
+      border: 1.5px solid var(--border-soft);
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .toast-msg {
+      min-height: 20px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--success);
+    }
+
+    /* ================================
+       ビュー2: タスク一覧画面 (costume1.svg ベース)
+    ================================ */
+    .board-grid {
+      display: flex;
+      flex-direction: row;
+      flex-wrap: nowrap;
+      gap: 16px;
+      height: 100%;
+      align-items: stretch;
+      overflow-x: auto;
+      padding-bottom: 12px;
+    }
+
+    /* グループが0件のときの中央表示 */
+    .board-empty {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      text-align: center;
+      color: var(--ink-muted);
+    }
+
+    .board-empty-text {
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .board-empty-btn {
+      padding: 12px 24px;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      color: #ffffff;
+      background-color: var(--accent);
+      border: none;
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(124, 58, 237, 0.35);
+      transition: background-color 0.2s, transform 0.12s;
+    }
+
+    .board-empty-btn:hover {
+      background-color: #6d28d9;
+      transform: translateY(-1px);
+    }
+
+    .column {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      flex: 0 0 calc((100% - 48px) / 4);
+      min-width: 240px;
+      min-height: 0;
+    }
+
+    .circle-wrapper {
+      margin-bottom: 18px;
+    }
+
+    .donut-chart.medium {
+      width: 122px;
+      height: 122px;
+      padding: 13px;
+    }
+
+    .percent-medium {
+      font-size: 24px;
+      font-weight: 900;
+      line-height: 1;
+      color: var(--ink);
+    }
+
+    .percent-count {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--ink-muted);
+      margin-top: 4px;
+    }
+
+    /* 縦長のカード枠 */
+    .card {
+      width: 100%;
+      flex: 1;
+      min-height: 260px;
+      border: 1.5px solid var(--border-soft);
+      border-radius: var(--radius-xl);
+      padding: 16px 14px;
+      display: flex;
+      flex-direction: column;
+      background-color: var(--bg-subtle);
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+      transition: background-color 0.25s ease, border-color 0.25s ease;
+    }
+
+    /* カード内上部の横長枠（自由に編集できるグループ名） */
+    .card-header-input {
+      width: 100%;
+      border: 1.5px solid var(--border-soft);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      text-align: center;
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 15px;
+      color: var(--ink);
+      background-color: var(--bg-card);
+      margin-bottom: 14px;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s, background-color 0.25s;
+    }
+
+    .card-header-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    .task-list {
+      list-style: none;
+      overflow-y: auto;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding-right: 2px;
+    }
+
+    .task-empty {
+      text-align: center;
+      color: var(--ink-muted);
+      font-size: 13px;
+      padding: 28px 10px;
+      border: 1.5px dashed var(--border-soft);
+      border-radius: var(--radius-md);
+    }
+
+    .task-item {
+      border: 1.5px solid var(--border-soft);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      background-color: var(--bg-card);
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.03);
+      transition: background-color 0.2s, opacity 0.2s, border-color 0.2s;
+    }
+
+    .task-item:hover {
+      border-color: var(--accent-light);
+    }
+
+    .task-item.completed {
+      opacity: 0.65;
+    }
+
+    .task-checkbox {
+      width: 18px;
+      height: 18px;
+      margin-top: 2px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .task-content {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .task-title {
+      flex: 1;
+      min-width: 0;
+      font-size: 14px;
+      font-weight: 500;
+      line-height: 1.45;
+      color: var(--ink);
+      word-break: break-word;
+    }
+
+    .task-item.completed .task-title {
+      text-decoration: line-through;
+      color: var(--ink-muted);
+    }
+
+    .task-actions {
+      display: flex;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    .mini-btn.delete {
+      padding: 4px 10px;
+      border: 1px solid transparent;
+      border-radius: 999px;
+      background-color: transparent;
+      color: var(--ink-muted);
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .mini-btn.delete:hover {
+      background-color: rgba(239, 68, 68, 0.12);
+      color: var(--danger);
+      border-color: rgba(239, 68, 68, 0.25);
+    }
+
+    /* カード内上部の横長枠（自由に編集できるグループ名＋削除ボタン） */
+    .card-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .card-header-input {
+      flex: 1;
+      min-width: 0;
+      border: 1.5px solid var(--border-soft);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      text-align: center;
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 15px;
+      color: var(--ink);
+      background-color: var(--bg-card);
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s, background-color 0.25s;
+    }
+
+    .card-header-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    .group-delete-btn {
+      padding: 10px 12px;
+      border: 1.5px solid var(--border-soft);
+      border-radius: var(--radius-md);
+      background-color: var(--bg-card);
+      color: var(--ink-muted);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+    }
+
+    .group-delete-btn:hover {
+      background-color: var(--danger);
+      border-color: var(--danger);
+      color: #ffffff;
+    }
+
+    /* グループ内インラインタスク追加フォーム */
+    .inline-add-form {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1.5px solid var(--border-soft);
+    }
+
+    .inline-add-input {
+      flex: 1;
+      min-width: 0;
+      padding: 8px 10px;
+      border: 1.5px solid var(--border-soft);
+      border-radius: var(--radius-sm);
+      background-color: var(--bg-card);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .inline-add-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px var(--accent-soft);
+    }
+
+    .inline-add-input::placeholder {
+      color: var(--ink-muted);
+      opacity: 0.7;
+    }
+
+    .inline-add-btn {
+      padding: 8px 12px;
+      border: none;
+      border-radius: var(--radius-sm);
+      background-color: var(--accent);
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.15s, transform 0.1s;
+    }
+
+    .inline-add-btn:hover {
+      background-color: #6d28d9;
+    }
+
+    .inline-add-btn:active {
+      transform: translateY(1px);
+    }
+
+    /* ================================
+       レスポンシブ対応
+    ================================ */
+    @media (max-width: 960px) {
+      body {
+        overflow-y: auto;
+        height: auto;
+      }
+
+      .app-container {
+        flex-direction: column-reverse;
+        height: auto;
+        min-height: 100vh;
+      }
+
+      .main-area {
+        padding: 28px 20px;
+        overflow-y: visible;
+      }
+
+      .sidebar {
+        width: 100%;
+        border-left: none;
+        border-top: 1px solid rgba(255, 255, 255, 0.12);
+        gap: 16px;
+      }
+
+      .sidebar-top {
+        flex-direction: row;
+        flex-wrap: wrap;
+      }
+
+      .sidebar-btn {
+        flex: 1 1 140px;
+      }
+
+      .home-layout {
+        flex-direction: column;
+        gap: 32px;
+        padding: 10px 0;
+      }
+
+      .donut-chart.large {
+        width: 220px;
+        height: 220px;
+        padding: 20px;
+      }
+
+      .percent-big {
+        font-size: 38px;
+      }
+
+      .home-form-area {
+        width: 100%;
+        max-width: 100%;
+      }
+
+      .column {
+        flex: 0 0 260px;
+        width: 260px;
+        min-width: 260px;
+      }
+    }
+
+    @media (max-width: 480px) {
+      .main-area {
+        padding: 20px 14px;
+      }
+
+      .sidebar {
+        padding: 18px 14px;
+      }
+
+      .form-actions {
+        flex-direction: column;
+      }
+
+      .column {
+        flex: 0 0 85vw;
+        width: 85vw;
+        min-width: 240px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <!-- 左側のメインコンテンツエリア（SPAで切り替え） -->
+    <main class="main-area">
+      <!-- ビュー1: ホーム画面 (costume1 (2).svg ベース) / 初期表示 -->
+      <section id="view-home" class="view active">
+        <div class="home-layout">
+          <!-- 左側の大きな円グラフ（全体の達成率％） -->
+          <div class="home-chart-area">
+            <div class="donut-chart large" id="home-donut" style="--percent: 0">
+              <div class="donut-inner">
+                <span class="percent-big" id="home-percent">0%</span>
+                <span class="percent-sub" id="home-sub">0 / 0 完了</span>
+              </div>
+            </div>
+            <p class="home-cheer" id="home-cheer">タスクを追加して始めよう</p>
+          </div>
+
+          <!-- 右側の下線フォーム（タスク追加） -->
+          <div class="home-form-area">
+          <!-- 右側のJSON読み込み・保存エリア -->
+          <div class="home-form-area">
+            <div>
+              <h1 class="home-heading">データの保存・読み込み</h1>
+              <p class="home-desc">JSONファイルを使ってタスクデータを管理します</p>
+            </div>
+
+            <div class="json-panel">
+              <div
+                id="home-dropzone"
+                class="json-dropzone"
+                role="button"
+                tabindex="0"
+                aria-label="JSONファイルをドロップまたはクリックして読み込む"
+              >
+                <span class="json-dropzone-icon">📂</span>
+                <span class="json-dropzone-title">JSONファイルをここにドロップ</span>
+                <span class="json-dropzone-sub">またはクリックしてファイルを選択</span>
+                <button type="button" id="home-import-btn" class="dropzone-import-btn">📂 読み込む</button>
+              </div>
+
+              <button type="button" id="home-export-btn" class="btn-primary full-width-btn">💾 保存先を指定して保存</button>
+
+              <button type="button" id="btn-go-board" class="btn-secondary">一覧を見る →</button>
+
+              <p id="toast-msg" class="toast-msg" aria-live="polite"></p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ビュー2: タスク一覧画面 (costume1.svg ベース) -->
+      <section id="view-board" class="view">
+        <div class="board-grid" id="board-grid">
+          <!-- JavaScriptで3つのグループ（円グラフ＋タスク枠）を描画 -->
+        </div>
+      </section>
+    </main>
+
+    <!-- 右側のパープルサイドバー (costume1 / costume1(2) 共通) -->
+    <aside class="sidebar">
+      <div class="sidebar-top">
+        <button id="toggle-view-btn" class="sidebar-btn">一覧を見る →</button>
+        <button id="add-group-btn" class="sidebar-btn" type="button">＋ グループを追加</button>
+        <div class="sidebar-divider"></div>
+        <input type="file" id="import-json-input" accept=".json,application/json" hidden />
+        <button id="theme-toggle-btn" class="sidebar-btn theme-btn" type="button" aria-label="テーマを切り替え">
+          🌙 ダークモード
+        </button>
+      </div>
+
+      <div class="sidebar-footer">
+        <p class="sidebar-label">全体の達成状況</p>
+        <div class="stat-card">
+          <div class="stat-row">
+            <span>達成率</span>
+            <span class="stat-value" id="stat-rate">0%</span>
+          </div>
+          <div class="stat-row">
+            <span>完了 / 合計</span>
+            <span id="stat-counts">0 / 0</span>
+          </div>
+        </div>
+        <p class="sidebar-hint">
+          一覧画面のグループ名（上部の枠）は、クリックして自由に変更できます。
+        </p>
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      // ==========================================
+      // ストレージキーと初期データ
+      // ==========================================
+      const STORAGE_KEY = 'spa_custom_task_tool_v1';
+      const THEME_KEY = 'spa_custom_task_tool_theme';
+      const defaultState = {
+        // 操作する人が自由に名前を決められる3つのグループ
+        groups: [
+          { id: 'g1', name: 'グループ 1' },
+          { id: 'g2', name: 'グループ 2' },
+          { id: 'g3', name: 'グループ 3' }
+        ],
+        tasks: []
+      };
+
+      // 安全なデータ読み込み
+      function loadState() {
+        try {
+          const saved = localStorage.getItem(STORAGE_KEY);
+          if (!saved) return defaultState;
+          const parsed = JSON.parse(saved);
+          if (!Array.isArray(parsed.groups) || !Array.isArray(parsed.tasks)) {
+            return defaultState;
+          }
+          return parsed;
+        } catch (error) {
+          console.error('データの読み込みに失敗しました:', error);
+          return defaultState;
+        }
+      }
+
+      // 安全なデータ保存
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (error) {
+          console.error('データの保存に失敗しました:', error);
+        }
+      }
+
+      const state = loadState();
+      // 初期表示はホーム画面 (costume1 (2).svg ベース)
+      let currentView = 'home'; // 'home' | 'board'
+
+      // ==========================================
+      // DOM要素の取得
+      // ==========================================
+      const viewHome = document.getElementById('view-home');
+      const viewBoard = document.getElementById('view-board');
+      const toggleViewBtn = document.getElementById('toggle-view-btn');
+      const addGroupBtn = document.getElementById('add-group-btn');
+      const importJsonInput = document.getElementById('import-json-input');
+      const themeToggleBtn = document.getElementById('theme-toggle-btn');
+      const btnGoBoard = document.getElementById('btn-go-board');
+      const boardGrid = document.getElementById('board-grid');
+
+      const homeDropzone = document.getElementById('home-dropzone');
+      const homeImportBtn = document.getElementById('home-import-btn');
+      const homeExportBtn = document.getElementById('home-export-btn');
+      const toastMsg = document.getElementById('toast-msg');
+
+      const homeDonut = document.getElementById('home-donut');
+      const homePercent = document.getElementById('home-percent');
+      const homeSub = document.getElementById('home-sub');
+      const homeCheer = document.getElementById('home-cheer');
+
+      const statRate = document.getElementById('stat-rate');
+      const statCounts = document.getElementById('stat-counts');
+
+      // ==========================================
+      // 達成率・メッセージの計算
+      // ==========================================
+      function calcPercent(completed, total) {
+        if (total === 0) return 0;
+        return Math.round((completed / total) * 100);
+      }
+
+      function getCheerMessage(percent, total) {
+        if (total === 0) return 'タスクを追加して始めよう';
+        if (percent === 0) return 'まずは1つ完了してみよう！';
+        if (percent < 50) return 'いいスタートです！';
+        if (percent < 100) return '順調に進んでいます！';
+        return 'すべて達成！お疲れさま！';
+      }
+
+      // ==========================================
+      // ビュー切り替え (SPA)
+      // ==========================================
+      function switchView(viewName) {
+        currentView = viewName;
+        if (viewName === 'home') {
+          viewHome.classList.add('active');
+          viewBoard.classList.remove('active');
+          toggleViewBtn.textContent = '一覧を見る →';
+          updateOverallStats();
+        } else {
+          viewHome.classList.remove('active');
+          viewBoard.classList.add('active');
+          toggleViewBtn.textContent = '← ホームに戻る';
+          renderBoard();
+          updateOverallStats();
+        }
+      }
+
+      // ==========================================
+      // 全体統計・ホーム画面円グラフの更新
+      // ==========================================
+      function updateOverallStats() {
+        const total = state.tasks.length;
+        const completed = state.tasks.filter((t) => t.completed).length;
+        const percent = calcPercent(completed, total);
+
+        homeDonut.style.setProperty('--percent', percent);
+        homePercent.textContent = `${percent}%`;
+        homeSub.textContent = `${completed} / ${total} 完了`;
+        homeCheer.textContent = getCheerMessage(percent, total);
+
+        statRate.textContent = `${percent}%`;
+        statCounts.textContent = `${completed} / ${total}`;
+      }
+
+      // ==========================================
+      // ホーム画面のグループ選択プルダウン更新
+      // ==========================================
+      function renderGroupSelect() {
+        // ホーム画面のプルダウンは廃止したため、将来拡張用の空関数として保持
+      }
+
+      // ==========================================
+      // 一覧画面 (costume1.svg ベース) の描画
+      // ==========================================
+      function renderBoard() {
+        boardGrid.innerHTML = '';
+
+        if (state.groups.length === 0) {
+          const emptyState = document.createElement('div');
+          emptyState.className = 'board-empty';
+
+          const emptyText = document.createElement('p');
+          emptyText.className = 'board-empty-text';
+          emptyText.textContent = 'グループがありません';
+
+          const backHomeBtn = document.createElement('button');
+          backHomeBtn.type = 'button';
+          backHomeBtn.className = 'board-empty-btn';
+          backHomeBtn.textContent = '← ホーム画面に戻る';
+          backHomeBtn.addEventListener('click', () => {
+            switchView('home');
+          });
+
+          emptyState.appendChild(emptyText);
+          emptyState.appendChild(backHomeBtn);
+          boardGrid.appendChild(emptyState);
+          return;
+        }
+
+        state.groups.forEach((group) => {
+          const groupTasks = state.tasks.filter((t) => t.groupId === group.id);
+          const completedCount = groupTasks.filter((t) => t.completed).length;
+          const percent = calcPercent(completedCount, groupTasks.length);
+
+          // カラムコンテナ
+          const col = document.createElement('div');
+          col.className = 'column';
+
+          // 上部の円グラフ（％表示）
+          const circleWrapper = document.createElement('div');
+          circleWrapper.className = 'circle-wrapper';
+
+          const donut = document.createElement('div');
+          donut.className = 'donut-chart medium';
+          donut.style.setProperty('--percent', percent);
+
+          const inner = document.createElement('div');
+          inner.className = 'donut-inner';
+
+          const percentText = document.createElement('span');
+          percentText.className = 'percent-medium';
+          percentText.textContent = `${percent}%`;
+
+          const countText = document.createElement('span');
+          countText.className = 'percent-count';
+          countText.textContent = `${completedCount}/${groupTasks.length}`;
+
+          inner.appendChild(percentText);
+          inner.appendChild(countText);
+          donut.appendChild(inner);
+          circleWrapper.appendChild(donut);
+          col.appendChild(circleWrapper);
+
+          // 下のカード枠
+          const card = document.createElement('div');
+          card.className = 'card';
+
+          // 編集可能なグループ名ヘッダー＋削除ボタン
+          const headerDiv = document.createElement('div');
+          headerDiv.className = 'card-header';
+
+          const headerInput = document.createElement('input');
+          headerInput.type = 'text';
+          headerInput.className = 'card-header-input';
+          headerInput.value = group.name;
+          headerInput.placeholder = 'グループ名を入力...';
+          headerInput.setAttribute('aria-label', 'グループ名を編集');
+          headerInput.addEventListener('change', (e) => {
+            const newName = e.target.value.trim();
+            group.name = newName || 'グループ';
+            e.target.value = group.name;
+            saveState();
+            renderGroupSelect();
+          });
+
+          const groupDelBtn = document.createElement('button');
+          groupDelBtn.type = 'button';
+          groupDelBtn.className = 'group-delete-btn';
+          groupDelBtn.textContent = '削除';
+          groupDelBtn.title = 'このグループを削除';
+          groupDelBtn.addEventListener('click', () => {
+            state.groups = state.groups.filter((g) => g.id !== group.id);
+            state.tasks = state.tasks.filter((t) => t.groupId !== group.id);
+            saveState();
+            renderGroupSelect();
+            renderBoard();
+            updateOverallStats();
+          });
+
+          headerDiv.appendChild(headerInput);
+          headerDiv.appendChild(groupDelBtn);
+          card.appendChild(headerDiv);
+
+          // タスクリスト
+          const ul = document.createElement('ul');
+          ul.className = 'task-list';
+
+          if (groupTasks.length === 0) {
+            const empty = document.createElement('li');
+            empty.className = 'task-empty';
+            empty.textContent = 'タスクはまだありません';
+            ul.appendChild(empty);
+          } else {
+            groupTasks.forEach((task) => {
+              const li = document.createElement('li');
+              li.className = `task-item${task.completed ? ' completed' : ''}`;
+
+              const checkbox = document.createElement('input');
+              checkbox.type = 'checkbox';
+              checkbox.className = 'task-checkbox';
+              checkbox.checked = task.completed;
+              checkbox.setAttribute('aria-label', `${task.title} を完了にする`);
+              checkbox.addEventListener('change', () => {
+                task.completed = checkbox.checked;
+                saveState();
+                renderBoard();
+                updateOverallStats();
+              });
+
+              const content = document.createElement('div');
+              content.className = 'task-content';
+
+              const titleDiv = document.createElement('div');
+              titleDiv.className = 'task-title';
+              titleDiv.textContent = task.title;
+
+              const actionsDiv = document.createElement('div');
+              actionsDiv.className = 'task-actions';
+
+              const delBtn = document.createElement('button');
+              delBtn.type = 'button';
+              delBtn.className = 'mini-btn delete';
+              delBtn.textContent = '削除';
+              delBtn.addEventListener('click', () => {
+                state.tasks = state.tasks.filter((t) => t.id !== task.id);
+                saveState();
+                renderBoard();
+                updateOverallStats();
+              });
+
+              actionsDiv.appendChild(delBtn);
+              content.appendChild(titleDiv);
+              content.appendChild(actionsDiv);
+
+              li.appendChild(checkbox);
+              li.appendChild(content);
+              ul.appendChild(li);
+            });
+          }
+
+          card.appendChild(ul);
+
+          // グループ内タスク追加フォーム
+          const inlineForm = document.createElement('form');
+          inlineForm.className = 'inline-add-form';
+
+          const inlineInput = document.createElement('input');
+          inlineInput.type = 'text';
+          inlineInput.className = 'inline-add-input';
+          inlineInput.placeholder = 'タスクを追加...';
+          inlineInput.required = true;
+          inlineInput.autocomplete = 'off';
+
+          const inlineBtn = document.createElement('button');
+          inlineBtn.type = 'submit';
+          inlineBtn.className = 'inline-add-btn';
+          inlineBtn.textContent = '追加';
+
+          inlineForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const title = inlineInput.value.trim();
+            if (!title) return;
+
+            state.tasks.push({
+              id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+              title,
+              groupId: group.id,
+              completed: false
+            });
+
+            saveState();
+            renderBoard();
+            updateOverallStats();
+          });
+
+          inlineForm.appendChild(inlineInput);
+          inlineForm.appendChild(inlineBtn);
+          card.appendChild(inlineForm);
+
+          col.appendChild(card);
+          boardGrid.appendChild(col);
+        });
+      }
+
+      // ==========================================
+      // イベントリスナー
+      // ==========================================
+      toggleViewBtn.addEventListener('click', () => {
+        switchView(currentView === 'home' ? 'board' : 'home');
+      });
+
+      addGroupBtn.addEventListener('click', () => {
+        const nextNum = state.groups.length + 1;
+        state.groups.push({
+          id: `g-${Date.now()}`,
+          name: `グループ ${nextNum}`
+        });
+        saveState();
+        renderGroupSelect();
+        if (currentView !== 'board') {
+          switchView('board');
+        } else {
+          renderBoard();
+        }
+      });
+
+      btnGoBoard.addEventListener('click', () => {
+        switchView('board');
+      });
+
+      let toastTimer = null;
+      function showMessage(message, isError = false) {
+        if (!toastMsg) return;
+        toastMsg.textContent = message;
+        toastMsg.style.color = isError ? 'var(--danger)' : 'var(--success)';
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toastMsg.textContent = '';
+        }, 4000);
+      }
+
+      // ==========================================
+      // テーマ切り替え (ライト / ダーク)
+      // ==========================================
+      function applyTheme(theme) {
+        document.documentElement.setAttribute('data-theme', theme);
+        if (themeToggleBtn) {
+          themeToggleBtn.textContent = theme === 'dark' ? '☀️ ライトモード' : '🌙 ダークモード';
+        }
+        try {
+          localStorage.setItem(THEME_KEY, theme);
+        } catch (error) {
+          console.error('テーマの保存に失敗しました:', error);
+        }
+      }
+
+      const savedTheme = (() => {
+        try {
+          return localStorage.getItem(THEME_KEY) || 'light';
+        } catch {
+          return 'light';
+        }
+      })();
+      applyTheme(savedTheme);
+
+      if (themeToggleBtn) {
+        themeToggleBtn.addEventListener('click', () => {
+          const current = document.documentElement.getAttribute('data-theme') || 'light';
+          applyTheme(current === 'dark' ? 'light' : 'dark');
+        });
+      }
+
+      // ==========================================
+      // JSON 保存 / 読み込み
+      // ==========================================
+      async function exportToJson() {
+        const dataStr = JSON.stringify(state, null, 2);
+        const dateStr = new Date().toISOString().slice(0, 10);
+        const defaultName = `tasks-${dateStr}.json`;
+
+        // トップレベルウィンドウかつ対応ブラウザの場合のみ保存先ダイアログを使用
+        // (iframe内では SecurityError になるためフォールバックへ進む)
+        if (window.self === window.top && 'showSaveFilePicker' in window) {
+          try {
+            const handle = await window.showSaveFilePicker({
+              suggestedName: defaultName,
+              types: [
+                {
+                  description: 'JSONファイル',
+                  accept: { 'application/json': ['.json'] }
+                }
+              ]
+            });
+            const writable = await handle.createWritable();
+            await writable.write(dataStr);
+            await writable.close();
+            showMessage('指定した場所にJSONファイルを保存しました！');
+            return;
+          } catch (error) {
+            if (error.name === 'AbortError') {
+              showMessage('保存をキャンセルしました。', false);
+              return;
+            }
+            if (error.name !== 'SecurityError') {
+              console.error('保存ダイアログでの保存に失敗しました:', error);
+            }
+          }
+        }
+
+        // iframe内・非対応ブラウザ向けフォールバック（通常ダウンロード）
+        try {
+          const blob = new Blob([dataStr], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = defaultName;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+          showMessage('JSONファイルをダウンロードしました！');
+        } catch (error) {
+          console.error('JSONの保存に失敗しました:', error);
+          showMessage('JSONファイルの保存に失敗しました。', true);
+        }
+      }
+
+      function importFromJsonFile(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          try {
+            const parsed = JSON.parse(event.target.result);
+            if (!Array.isArray(parsed.groups) || !Array.isArray(parsed.tasks)) {
+              showMessage('正しい形式のJSONファイルではありません。', true);
+              return;
+            }
+            state.groups = parsed.groups;
+            state.tasks = parsed.tasks;
+            saveState();
+            renderGroupSelect();
+            renderBoard();
+            updateOverallStats();
+            showMessage(`「${file.name}」を読み込みました！`);
+          } catch (error) {
+            console.error('JSONの読み込みに失敗しました:', error);
+            showMessage('JSONファイルの読み込みに失敗しました。', true);
+          }
+        };
+        reader.readAsText(file, 'utf-8');
+      }
+
+      homeExportBtn.addEventListener('click', exportToJson);
+
+      const triggerImport = () => {
+        importJsonInput.value = '';
+        importJsonInput.click();
+      };
+
+      homeImportBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        triggerImport();
+      });
+      homeDropzone.addEventListener('click', triggerImport);
+      homeDropzone.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          triggerImport();
+        }
+      });
+
+      homeDropzone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        homeDropzone.classList.add('dragover');
+      });
+
+      homeDropzone.addEventListener('dragleave', () => {
+        homeDropzone.classList.remove('dragover');
+      });
+
+      homeDropzone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        homeDropzone.classList.remove('dragover');
+        const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (file) {
+          if (file.type === 'application/json' || file.name.toLowerCase().endsWith('.json')) {
+            importFromJsonFile(file);
+          } else {
+            showMessage('JSONファイル（.json）をドロップしてください。', true);
+          }
+        }
+      });
+
+      importJsonInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (file) importFromJsonFile(file);
+      });
+
+      // ==========================================
+      // 初期化：ホーム画面を表示
+      // ==========================================
+      switchView('home');
+    });
+  </script>
+</body>
+</html>
