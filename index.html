@@ -163,6 +163,20 @@
       background-color: rgba(0, 0, 0, 0.28);
     }
 
+    .sidebar-btn.cleanup-btn {
+      min-height: 44px;
+      padding: 8px 6px;
+      font-size: 10px;
+      white-space: nowrap;
+      background-color: rgba(239, 68, 68, 0.18);
+      border-color: rgba(255, 255, 255, 0.28);
+    }
+
+    .sidebar-btn.cleanup-btn:hover {
+      background-color: rgba(239, 68, 68, 0.38);
+      border-color: rgba(255, 255, 255, 0.55);
+    }
+
     .sidebar-divider {
       height: 1px;
       background-color: rgba(255, 255, 255, 0.22);
@@ -261,6 +275,80 @@
 
     .donut-chart:hover {
       transform: scale(1.03);
+    }
+
+    @keyframes taskItemEnter {
+      from {
+        opacity: 0;
+        transform: translateY(-10px) scale(0.97);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    @keyframes taskItemExit {
+      from {
+        opacity: 1;
+        transform: translateX(0) scale(1);
+        max-height: 80px;
+      }
+      to {
+        opacity: 0;
+        transform: translateX(18px) scale(0.96);
+        max-height: 0;
+        padding-top: 0;
+        padding-bottom: 0;
+        margin-top: -10px;
+        border-width: 0;
+      }
+    }
+
+    @keyframes groupColumnEnter {
+      from {
+        opacity: 0;
+        transform: translateX(28px) scale(0.96);
+      }
+      to {
+        opacity: 1;
+        transform: translateX(0) scale(1);
+      }
+    }
+
+    @keyframes groupChartEnter {
+      from {
+        opacity: 0;
+        transform: translateY(-12px) scale(0.92);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    @keyframes groupCardEnter {
+      from {
+        opacity: 0;
+        transform: translateY(16px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @keyframes groupColumnExit {
+      from {
+        opacity: 1;
+        transform: translateX(0) scale(1);
+        filter: blur(0);
+      }
+      to {
+        opacity: 0;
+        transform: translateX(-28px) scale(0.94);
+        filter: blur(2px);
+      }
     }
 
     .donut-inner {
@@ -630,6 +718,33 @@
       opacity: 0.65;
     }
 
+    .task-item.task-enter {
+      animation: taskItemEnter 0.35s ease-out both;
+    }
+
+    .task-item.task-exit {
+      overflow: hidden;
+      pointer-events: none;
+      animation: taskItemExit 0.25s ease-in both;
+    }
+
+    .column.group-enter {
+      animation: groupColumnEnter 0.45s ease-out both;
+    }
+
+    .column.group-enter .circle-wrapper {
+      animation: groupChartEnter 0.45s 0.06s ease-out both;
+    }
+
+    .column.group-enter .card {
+      animation: groupCardEnter 0.5s 0.12s ease-out both;
+    }
+
+    .column.group-exit {
+      pointer-events: none;
+      animation: groupColumnExit 0.35s ease-in both;
+    }
+
     .task-checkbox {
       width: 18px;
       height: 18px;
@@ -946,6 +1061,9 @@
         <button id="theme-toggle-btn" class="sidebar-btn theme-btn" type="button" aria-label="テーマを切り替え">
           🌙 ダークモード
         </button>
+        <button id="cleanup-btn" class="sidebar-btn cleanup-btn" type="button">
+          完了しているタスク・グループを削除
+        </button>
       </div>
 
       <div class="sidebar-footer">
@@ -1010,6 +1128,9 @@
       }
 
       const state = loadState();
+      const groupChartPercents = new Map();
+      const groupChartPercentTexts = new Map();
+      const groupChartCounts = new Map();
       // 初期表示はホーム画面 (costume1 (2).svg ベース)
       let currentView = 'home'; // 'home' | 'board'
 
@@ -1022,6 +1143,7 @@
       const addGroupBtn = document.getElementById('add-group-btn');
       const importJsonInput = document.getElementById('import-json-input');
       const themeToggleBtn = document.getElementById('theme-toggle-btn');
+      const cleanupBtn = document.getElementById('cleanup-btn');
       const btnGoBoard = document.getElementById('btn-go-board');
       const boardGrid = document.getElementById('board-grid');
 
@@ -1081,13 +1203,101 @@
         const completed = state.tasks.filter((t) => t.completed).length;
         const percent = calcPercent(completed, total);
 
-        homeDonut.style.setProperty('--percent', percent);
-        homePercent.textContent = `${percent}%`;
-        homeSub.textContent = `${completed} / ${total} 完了`;
+        const currentPercent = parseFloat(homeDonut.style.getPropertyValue('--percent')) || 0;
+        animateDonut(homeDonut, percent, currentPercent, 650);
+        const currentTextPercent = parseFloat(homePercent.textContent) || 0;
+        animateValue(homePercent, percent, currentTextPercent, 650, (value) => `${Math.round(value)}%`);
+        const homeSubMatch = homeSub.textContent.match(/(\d+)\s*\/\s*(\d+)/);
+        animateValue(
+          homeSub,
+          { completed, total },
+          {
+            completed: homeSubMatch ? parseInt(homeSubMatch[1], 10) : 0,
+            total: homeSubMatch ? parseInt(homeSubMatch[2], 10) : 0
+          },
+          650,
+          (value) => `${Math.round(value.completed)} / ${Math.round(value.total)} 完了`
+        );
         homeCheer.textContent = getCheerMessage(percent, total);
 
-        statRate.textContent = `${percent}%`;
-        statCounts.textContent = `${completed} / ${total}`;
+        const currentStatPercent = parseFloat(statRate.textContent) || 0;
+        animateValue(statRate, percent, currentStatPercent, 650, (value) => `${Math.round(value)}%`);
+        const statCountsMatch = statCounts.textContent.match(/(\d+)\s*\/\s*(\d+)/);
+        animateValue(
+          statCounts,
+          { completed, total },
+          {
+            completed: statCountsMatch ? parseInt(statCountsMatch[1], 10) : 0,
+            total: statCountsMatch ? parseInt(statCountsMatch[2], 10) : 0
+          },
+          650,
+          (value) => `${Math.round(value.completed)} / ${Math.round(value.total)}`
+        );
+      }
+
+      function animateDonut(donut, targetPercent, fromPercent = 0, duration = 650) {
+        if (donut._chartAnimationId) {
+          cancelAnimationFrame(donut._chartAnimationId);
+        }
+
+        const start = performance.now();
+        const startValue = Math.max(0, Math.min(100, fromPercent));
+        const targetValue = Math.max(0, Math.min(100, targetPercent));
+
+        const step = (now) => {
+          const elapsed = Math.min(1, (now - start) / duration);
+          const eased = 1 - Math.pow(1 - elapsed, 3);
+          const value = startValue + (targetValue - startValue) * eased;
+          donut.style.setProperty('--percent', value);
+          if (elapsed < 1) {
+            donut._chartAnimationId = requestAnimationFrame(step);
+          } else {
+            donut.style.setProperty('--percent', targetValue);
+            donut._chartAnimationId = null;
+          }
+        };
+
+        donut.style.setProperty('--percent', startValue);
+        donut._chartAnimationId = requestAnimationFrame(step);
+      }
+
+      function animateValue(element, target, from, duration, formatter) {
+        if (element._numberAnimationId) {
+          cancelAnimationFrame(element._numberAnimationId);
+        }
+
+        const start = performance.now();
+        const isObject = typeof target === 'object' && target !== null;
+        const interpolate = (startValue, targetValue, progress) =>
+          startValue + (targetValue - startValue) * progress;
+        const currentValue = isObject
+          ? Object.fromEntries(
+              Object.keys(target).map((key) => [key, interpolate(from[key], target[key], 0)])
+            )
+          : from;
+
+        const step = (now) => {
+          const elapsed = Math.min(1, (now - start) / duration);
+          const eased = 1 - Math.pow(1 - elapsed, 3);
+          const value = isObject
+            ? Object.fromEntries(
+                Object.keys(target).map((key) => [
+                  key,
+                  interpolate(from[key], target[key], eased)
+                ])
+              )
+            : interpolate(from, target, eased);
+          element.textContent = formatter(value);
+          if (elapsed < 1) {
+            element._numberAnimationId = requestAnimationFrame(step);
+          } else {
+            element.textContent = formatter(target);
+            element._numberAnimationId = null;
+          }
+        };
+
+        element.textContent = formatter(currentValue);
+        element._numberAnimationId = requestAnimationFrame(step);
       }
 
       // ==========================================
@@ -1101,6 +1311,45 @@
       // 一覧画面 (costume1.svg ベース) の描画
       // ==========================================
       function renderBoard() {
+        boardGrid.querySelectorAll('.donut-chart.medium[data-group-id]').forEach((donut) => {
+          const value = parseFloat(donut.style.getPropertyValue('--percent'));
+          if (Number.isFinite(value)) {
+            groupChartPercents.set(donut.dataset.groupId, value);
+          }
+          if (donut._chartAnimationId) {
+            cancelAnimationFrame(donut._chartAnimationId);
+          }
+        });
+        boardGrid.querySelectorAll('.percent-medium').forEach((percentText) => {
+          const groupId = percentText.closest('.column')
+            ?.querySelector('.donut-chart.medium[data-group-id]')?.dataset.groupId;
+          const value = parseFloat(percentText.textContent);
+          if (groupId && Number.isFinite(value)) {
+            groupChartPercentTexts.set(groupId, value);
+          }
+        });
+        boardGrid.querySelectorAll('.percent-count').forEach((countText) => {
+          const groupId = countText.closest('.column')
+            ?.querySelector('.donut-chart.medium[data-group-id]')?.dataset.groupId;
+          const match = countText.textContent.match(/(\d+)\s*\/\s*(\d+)/);
+          if (groupId && match) {
+            groupChartCounts.set(groupId, {
+              completed: parseInt(match[1], 10),
+              total: parseInt(match[2], 10)
+            });
+          }
+
+        });
+        state.groups.forEach((group) => {
+          if (!groupChartPercents.has(group.id)) {
+            groupChartPercents.set(group.id, 0);
+          }
+        });
+        Array.from(groupChartPercents.keys()).forEach((groupId) => {
+          if (!state.groups.some((group) => group.id === groupId)) {
+            groupChartPercents.delete(groupId);
+          }
+        });
         boardGrid.innerHTML = '';
 
         if (state.groups.length === 0) {
@@ -1133,6 +1382,7 @@
           // カラムコンテナ
           const col = document.createElement('div');
           col.className = 'column';
+          col.dataset.groupId = group.id;
 
           // 上部の円グラフ（％表示）
           const circleWrapper = document.createElement('div');
@@ -1140,18 +1390,35 @@
 
           const donut = document.createElement('div');
           donut.className = 'donut-chart medium';
-          donut.style.setProperty('--percent', percent);
+          donut.dataset.groupId = group.id;
+          const fromPercent = groupChartPercents.get(group.id) ?? 0;
+          donut.style.setProperty('--percent', fromPercent);
+          animateDonut(donut, percent, fromPercent, 650);
 
           const inner = document.createElement('div');
           inner.className = 'donut-inner';
 
           const percentText = document.createElement('span');
           percentText.className = 'percent-medium';
-          percentText.textContent = `${percent}%`;
+          const fromTextPercent = groupChartPercentTexts.get(group.id) ?? 0;
+          animateValue(
+            percentText,
+            percent,
+            fromTextPercent,
+            650,
+            (value) => `${Math.round(value)}%`
+          );
 
           const countText = document.createElement('span');
           countText.className = 'percent-count';
-          countText.textContent = `${completedCount}/${groupTasks.length}`;
+          const fromCount = groupChartCounts.get(group.id) ?? { completed: 0, total: 0 };
+          animateValue(
+            countText,
+            { completed: completedCount, total: groupTasks.length },
+            fromCount,
+            650,
+            (value) => `${Math.round(value.completed)}/${Math.round(value.total)}`
+          );
 
           inner.appendChild(percentText);
           inner.appendChild(countText);
@@ -1187,12 +1454,23 @@
           groupDelBtn.textContent = '削除';
           groupDelBtn.title = 'このグループを削除';
           groupDelBtn.addEventListener('click', () => {
-            state.groups = state.groups.filter((g) => g.id !== group.id);
-            state.tasks = state.tasks.filter((t) => t.groupId !== group.id);
-            saveState();
-            renderGroupSelect();
-            renderBoard();
-            updateOverallStats();
+            const column = groupDelBtn.closest('.column');
+            if (!column || column.classList.contains('group-exit')) return;
+            groupDelBtn.disabled = true;
+            column.classList.add('group-exit');
+            setTimeout(() => {
+              const oldPositions = new Map(
+                Array.from(boardGrid.querySelectorAll('.column[data-group-id]'))
+                  .map((item) => [item.dataset.groupId, item.getBoundingClientRect().left])
+              );
+              state.groups = state.groups.filter((g) => g.id !== group.id);
+              state.tasks = state.tasks.filter((t) => t.groupId !== group.id);
+              saveState();
+              renderGroupSelect();
+              renderBoard();
+              updateOverallStats();
+              animateBoardReflow(oldPositions);
+            }, 350);
           });
 
           headerDiv.appendChild(headerInput);
@@ -1212,6 +1490,7 @@
             groupTasks.forEach((task) => {
               const li = document.createElement('li');
               li.className = `task-item${task.completed ? ' completed' : ''}`;
+              li.dataset.taskId = task.id;
 
               const checkbox = document.createElement('input');
               checkbox.type = 'checkbox';
@@ -1240,10 +1519,13 @@
               delBtn.className = 'mini-btn delete';
               delBtn.textContent = '削除';
               delBtn.addEventListener('click', () => {
-                state.tasks = state.tasks.filter((t) => t.id !== task.id);
-                saveState();
-                renderBoard();
-                updateOverallStats();
+                li.classList.add('task-exit');
+                setTimeout(() => {
+                  state.tasks = state.tasks.filter((t) => t.id !== task.id);
+                  saveState();
+                  renderBoard();
+                  updateOverallStats();
+                }, 250);
               });
 
               actionsDiv.appendChild(delBtn);
@@ -1289,6 +1571,11 @@
             saveState();
             renderBoard();
             updateOverallStats();
+            const newTaskItem = Array.from(boardGrid.querySelectorAll('.task-item'))
+              .find((item) => item.dataset.taskId === state.tasks[state.tasks.length - 1].id);
+            if (newTaskItem) {
+              newTaskItem.classList.add('task-enter');
+            }
           });
 
           inlineForm.appendChild(inlineInput);
@@ -1297,6 +1584,26 @@
 
           col.appendChild(card);
           boardGrid.appendChild(col);
+        });
+      }
+
+      function animateBoardReflow(oldPositions) {
+        boardGrid.querySelectorAll('.column[data-group-id]').forEach((column) => {
+          const oldLeft = oldPositions.get(column.dataset.groupId);
+          if (oldLeft === undefined) return;
+          const newLeft = column.getBoundingClientRect().left;
+          const deltaX = oldLeft - newLeft;
+          if (Math.abs(deltaX) < 1) return;
+          column.animate(
+            [
+              { transform: `translateX(${deltaX}px)` },
+              { transform: 'translateX(0)' }
+            ],
+            {
+              duration: 420,
+              easing: 'cubic-bezier(0.22, 1, 0.36, 1)'
+            }
+          );
         });
       }
 
@@ -1309,8 +1616,9 @@
 
       addGroupBtn.addEventListener('click', () => {
         const nextNum = state.groups.length + 1;
+        const newGroupId = `g-${Date.now()}`;
         state.groups.push({
-          id: `g-${Date.now()}`,
+          id: newGroupId,
           name: `グループ ${nextNum}`
         });
         saveState();
@@ -1320,6 +1628,78 @@
         } else {
           renderBoard();
         }
+        const newColumn = Array.from(boardGrid.querySelectorAll('.column'))
+          .find((column) => column.dataset.groupId === newGroupId);
+        if (newColumn) {
+          requestAnimationFrame(() => {
+            newColumn.classList.add('group-enter');
+          });
+        }
+      });
+
+      cleanupBtn.addEventListener('click', () => {
+        if (currentView !== 'board') {
+          switchView('board');
+        }
+
+        const completedGroupIds = new Set(
+          state.groups
+            .filter((group) => {
+              const groupTasks = state.tasks.filter((task) => task.groupId === group.id);
+              if (groupTasks.length === 0) return false;
+              const completedCount = groupTasks.filter((task) => task.completed).length;
+              return calcPercent(completedCount, groupTasks.length) === 100;
+            })
+            .map((group) => group.id)
+        );
+        const completedTaskIds = new Set(
+          state.tasks
+            .filter((task) => task.completed)
+            .map((task) => task.id)
+        );
+
+        const completedTaskCount = state.tasks.filter((task) => task.completed).length;
+        const completedGroupCount = completedGroupIds.size;
+
+        if (completedGroupCount === 0 && completedTaskCount === 0) {
+          showMessage('削除対象の完了タスク・グループはありません。');
+          return;
+        }
+
+        const oldPositions = new Map(
+          Array.from(boardGrid.querySelectorAll('.column[data-group-id]'))
+            .map((item) => [item.dataset.groupId, item.getBoundingClientRect().left])
+        );
+
+        boardGrid.querySelectorAll('.column[data-group-id]').forEach((column) => {
+          if (completedGroupIds.has(column.dataset.groupId)) {
+            column.classList.add('group-exit');
+          }
+        });
+        boardGrid.querySelectorAll('.task-item[data-task-id]').forEach((item) => {
+          if (
+            completedTaskIds.has(item.dataset.taskId) &&
+            !completedGroupIds.has(item.closest('.column')?.dataset.groupId)
+          ) {
+            item.classList.add('task-exit');
+          }
+        });
+
+        setTimeout(() => {
+          state.groups = state.groups.filter((group) => !completedGroupIds.has(group.id));
+          state.tasks = state.tasks.filter(
+            (task) => !completedGroupIds.has(task.groupId) && !task.completed
+          );
+
+          saveState();
+          renderGroupSelect();
+          renderBoard();
+          updateOverallStats();
+          animateBoardReflow(oldPositions);
+          showMessage(
+            `完了グループ ${completedGroupCount}件・完了タスク ${completedTaskCount}件を削除しました。`
+          );
+        }, 350);
       });
 
       btnGoBoard.addEventListener('click', () => {
